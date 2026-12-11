@@ -122,10 +122,13 @@ class Engine(BaseEngine):
         height = bottom - top
         self.image_size = width, height
 
-        out_width = int(1.0 * width / old_width * old_out_width)
-        out_height = int(1.0 * height / old_height * old_out_height)
-        new_left = int(old_left + 1.0 * left / old_width * old_out_width)
-        new_top = int(old_top + 1.0 * top / old_height * old_out_height)
+        # Multiply before dividing. With floats, 500 / 667 * 667 evaluates to
+        # 499.99999999999994 and truncates to 499, which yields an odd frame
+        # height that libx264 and libx265 reject with yuv420p.
+        out_width = width * old_out_width // old_width
+        out_height = height * old_out_height // old_height
+        new_left = old_left + left * old_out_width // old_width
+        new_top = old_top + top * old_out_height // old_height
         self.crop_info = out_width, out_height, new_left, new_top
 
     def rotate(self, degrees):
