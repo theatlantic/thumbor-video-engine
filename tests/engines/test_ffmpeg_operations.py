@@ -36,6 +36,26 @@ async def test_crop(mocker, http_client, base_url):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("codec", ['h264', 'hevc'])
+async def test_crop_float_truncation(mocker, http_client, base_url, codec):
+    """In floating point, 110 / 150 * 150 is 109.99999999999999. The crop
+    height must still be 110, because h264 and h265 reject odd heights."""
+    mocker.spy(FFmpegEngine, 'run_cmd')
+
+    response = await http_client.fetch(
+        "%s/unsafe/50x20:150x130/filters:format(%s)/hotdog.mp4" % (base_url, codec))
+
+    assert response.code == 200
+    assert response.headers.get('content-type') == 'video/mp4'
+
+    cmd = FFmpegEngine.run_cmd.mock_calls[0][1][1]
+    assert cmd[cmd.index('-vf') + 1] == 'crop=100:110:50:20'
+
+    file_info = ffprobe(response.body)
+    assert (file_info['width'], file_info['height']) == (100, 110)
+
+
+@pytest.mark.asyncio
 async def test_flip_horizontally(mocker, http_client, base_url):
     mocker.spy(FFmpegEngine, 'flip_horizontally')
     mocker.spy(FFmpegEngine, 'run_cmd')
